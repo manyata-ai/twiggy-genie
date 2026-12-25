@@ -4,9 +4,34 @@ Commerce backend, remote MCP server (`/mcp`) and Genie, a web ordering agent tha
 
 Live URL: https://twiggy-genie-z9xs.onrender.com (MCP: /mcp)
 
+## Test login
+On the live app: `demo@example.com` / `TwiggyDemo123` (vegetarian, peanut allergy, Pune, budget Rs 500).
+The free server sleeps when idle, so the first request can take about a minute. Restaurants have opening hours in IST; most open 10:00-23:00.
+
+## Feature status
+| Feature | Status |
+|---|---|
+| Auth and profile | Done. No profile editing after signup |
+| Commerce REST API, order simulator | Done |
+| MCP server, 8 tools | Done, checked with MCP Inspector |
+| Genie agent, guardrails | Done |
+| Evals | Done, 25 of 26 intents completed |
+| Streaming and tool trace, "my usual", live tracking | Done |
+| Voice (Chrome or Edge), Hinglish replies | Done; Hinglish lightly tested |
+| Group orders by shared link | Done |
+
+## AI usage log
+| Tool | Used for |
+|---|---|
+| Claude (chat) | Planning, writing most of the code (backend, MCP server, Genie, UI, eval script, tests, docs), and debugging from my terminal output |
+| Me | Set up Neon, Gemini, GitHub and Render; ran and tested the app, MCP Inspector and evals; reported bugs and decided which features to add |
+| Gemini API | The model Genie uses at runtime |
+
+Bugs found while testing and then fixed: a blocked order was reported as placed after "yes order it"; Jain + gluten-free searches wrongly returned nothing.
+
 ## Run locally
 1. Create a Postgres database (Neon) and run `db/schema.sql`.
-2. Create `.env` with `DATABASE_URL`, `GEMINI_API_KEY` and optionally `GEMINI_MODEL`.
+2. Copy `.env.example` to `.env` and fill in the values.
 3. `npm install`, `npm run seed`, `npm run dev`, then open http://localhost:3000
 
 ## Get a test token
