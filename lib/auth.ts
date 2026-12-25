@@ -2,10 +2,25 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { z } from 'zod';
 import { AppError, type DB } from './services';
 
-const lower = (a: string[]) => a.map(x => x.trim().toLowerCase());
+const ALLERGENS = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'];
+const ALIASES: Record<string, string[]> = {
+  peanuts: ['peanut'], groundnut: ['peanut'], groundnuts: ['peanut'], nut: ['peanut', 'tree_nut'],
+  nuts: ['peanut', 'tree_nut'], tree_nuts: ['tree_nut'], eggs: ['egg'], milk: ['dairy'],
+  lactose: ['dairy'], wheat: ['gluten'], soya: ['soy'], prawn: ['shellfish'], prawns: ['shellfish'],
+};
+
+// an allergy we do not recognise is rejected: saving it as typed would block nothing
+const allergen = z.string().transform((value, ctx) => {
+  const key = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const names = ALIASES[key] ?? [key];
+  if (names.every(n => ALLERGENS.includes(n))) return names;
+  ctx.addIssue({ code: 'custom', message: `Unknown allergen "${value}". Use: ${ALLERGENS.join(', ')}` });
+  return z.NEVER;
+});
+
 export const profileSchema = z.object({
   diet: z.enum(['veg', 'jain', 'eggetarian', 'nonveg']),
-  allergens: z.array(z.string()).default([]).transform(lower),
+  allergens: z.array(allergen).default([]).transform(a => [...new Set(a.flat())]),
   city: z.string().min(1),
   budget: z.number().int().positive().default(500),
   address: z.string().max(300).optional(),
