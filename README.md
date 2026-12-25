@@ -2,7 +2,7 @@
 
 Commerce backend, remote MCP server (`/mcp`) and Genie, a web ordering agent that uses the same MCP tools.
 
-Live URL: _add after deploy_
+Live URL: https://twiggy-genie-z9xs.onrender.com (MCP: /mcp)
 
 ## Run locally
 1. Create a Postgres database (Neon) and run `db/schema.sql`.
@@ -22,6 +22,9 @@ Tools: search_restaurants, get_menu, add_to_cart (sets the final quantity, 0 rem
     GET  /api/cart            PUT  /api/cart/items
     POST /api/orders/preview  POST /api/orders
     GET  /api/orders/:id      POST /api/orders/:id/cancel
+
+## Memory and live tracking
+Genie sees your last 5 orders, so "my usual" works. After an order, status changes are pushed into the chat over SSE. Set `SIM_SPEED=20` to speed up the simulator for a demo; leave it unset otherwise.
 
 ## Voice
 In Chrome or Edge, press Speak to order by voice and tick "Read replies aloud" for spoken answers.
@@ -52,4 +55,5 @@ Per-intent rows, tokens and estimated cost are in `EVALS.md`. These numbers were
 - The user is located at the centre of their city; travel takes 3 min per km. The saved address is not used for ETA.
 - Chat sessions are kept in memory and are lost on restart.
 - Signup and the eval token endpoint have no rate limit.
-- Not built: order-history preferences, pushed live tracking, group orders.
+- Not built: group orders.
+- On external MCP clients, the second confirmation above Rs 2000 is a flag the client sets; the server cannot verify that the user was asked.

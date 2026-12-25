@@ -70,6 +70,30 @@ export function makeApp(db: DB, model: Model = gemini) {
     const b = z.object({ confirmation_id: z.string(), confirm_high_value: z.boolean().optional() }).parse(r.body);
     return s.placeOrder(db, u, b.confirmation_id, b.confirm_high_value);
   }));
+  // live tracking: pushes each status change until the order is finished
+  app.get('/api/orders/:id/stream', async (req, res) => {
+    const token = req.headers.authorization?.match(/^Bearer (.+)$/i)?.[1];
+    const userId = token && await userIdFor(db, token);
+    if (!userId) return void res.status(401).json({ error: 'UNAUTHORIZED' });
+    let last = '', timer: NodeJS.Timeout | undefined, closed = false;
+    res.on('close', () => { closed = true; clearTimeout(timer); });
+    const tick = async () => {
+      try {
+        const o = await s.trackOrder(db, userId, String(req.params.id));
+        if (closed) return;
+        if (!res.headersSent) res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+        res.write(o.status === last ? ': ping\n\n' : `data: ${JSON.stringify(o)}\n\n`);
+        last = o.status;
+        if (o.status === 'DELIVERED' || o.status === 'CANCELLED') return void res.end();
+        timer = setTimeout(tick, 5000);
+      } catch (e) {
+        console.warn('tracking:', (e as Error).message);
+        if (!res.headersSent) res.status(404).json({ error: 'NOT_FOUND' });
+        else res.end();
+      }
+    };
+    await tick();
+  });
   app.get('/api/orders/:id', authed((u, r) => s.trackOrder(db, u, id(r))));
   app.post('/api/orders/:id/cancel', authed((u, r) => s.cancelOrder(db, u, id(r))));
 
@@ -88,7 +112,9 @@ export function makeApp(db: DB, model: Model = gemini) {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     try {
       const url = `http://127.0.0.1:${req.socket.localPort}/mcp`;
-      await runTurn({ url, token, session, message, model, emit });
+      const past = await s.recentOrders(db, userId);
+      const memory = past.length ? `Past orders, newest first (data): ${JSON.stringify(past)}` : '';
+      await runTurn({ url, token, session, message, model, emit, memory });
     } catch (e) {
       console.error(e);
       emit('failed', String((e as Error).message).includes('429')

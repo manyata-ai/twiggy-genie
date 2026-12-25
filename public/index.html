@@ -44,6 +44,16 @@ $('#auth').onsubmit = async e => {
 const showCart = c => $('#cart').textContent = c?.items.length
   ? c.restaurant.name + '\n' + c.items.map(i => `${i.qty} × ${i.name}  ₹${i.price * i.qty}`).join('\n') + `\nTotal ₹${c.total}` : 'Empty';
 $('#cart').style.whiteSpace = 'pre-wrap';
+async function track(orderId) {
+  const r = await fetch(`/api/orders/${orderId}/stream`, {headers:{authorization:'Bearer ' + token}});
+  if (!r.ok) return;
+  const reader = r.body.pipeThrough(new TextDecoderStream()).getReader(); let buffer = '';
+  for (;;) {
+    const {value, done} = await reader.read(); if (done) break;
+    buffer += value; const blocks = buffer.split('\n\n'); buffer = blocks.pop();
+    for (const b of blocks) if (b.startsWith('data: ')) add('bot', '🛵 Order status: ' + JSON.parse(b.slice(6)).status.replaceAll('_', ' '));
+  }
+}
 $('#send').onsubmit = async e => {
   e.preventDefault(); const message = $('#msg').value.trim(); if (!message) return;
   $('#msg').value = ''; add('me', message); e.submitter && (e.submitter.disabled = true);
@@ -60,6 +70,7 @@ $('#send').onsubmit = async e => {
         if (type === 'text') { (bubble ||= add('bot', '')).textContent += d; said += d; }
         if (type === 'tool') { bubble = null; add('tool', `→ ${d.name} ${JSON.stringify(d.args)}`); }
         if (type === 'result') add('tool', d.result.error ? `✗ ${d.result.error}` : `✓ ${d.name}`);
+        if (type === 'result' && d.name === 'place_order' && d.result.order_id) track(d.result.order_id).catch(() => add('bot', 'Live tracking stopped. Ask me to track the order.'));
         if (type === 'cart') showCart(d);
         if (type === 'failed') add('bot', d);
       }

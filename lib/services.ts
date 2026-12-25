@@ -172,7 +172,9 @@ export const placeOrder = (db: DB, userId: string, confirmationId: string, confi
 // The simulator: status is derived from the order's age, so no background timer is needed.
 function statusOf(o: any): string {
   if (o.cancelled_at) return 'CANCELLED';
-  const done = (Date.now() - new Date(o.placed_at).getTime()) / 60_000 / o.eta_minutes;
+  // SIM_SPEED=20 makes the simulator 20x faster, for demos only
+  const speed = Number(process.env.SIM_SPEED) || 1;
+  const done = (Date.now() - new Date(o.placed_at).getTime()) * speed / 60_000 / o.eta_minutes;
   return done < 0.05 ? 'PLACED' : done < 0.15 ? 'ACCEPTED' : done < 0.6 ? 'PREPARING'
     : done < 1 ? 'OUT_FOR_DELIVERY' : 'DELIVERED';
 }
@@ -195,3 +197,9 @@ export const cancelOrder = (db: DB, userId: string, orderId: string) => db.tx(as
   await q('update orders set cancelled_at=now() where id=$1', [orderId]);
   return { order_id: orderId, status: 'CANCELLED' };
 });
+
+/** The user's latest orders, used by Genie for "my usual". */
+export const recentOrders = (db: DB, userId: string) => db.tx(async q => (await q(
+  `select r.name restaurant, o.items, o.placed_at from orders o
+   join restaurants r on r.id=o.restaurant_id
+   where o.user_id=$1 and o.cancelled_at is null order by o.placed_at desc limit 5`, [userId])).rows);
