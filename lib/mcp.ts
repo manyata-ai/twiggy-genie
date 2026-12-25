@@ -29,7 +29,7 @@ export function buildMcp(db: s.DB, userId: string) {
       }) as any);
 
   tool('search_restaurants',
-    'Search open restaurants in the user city. Results already respect diet and allergens.',
+    'Search open restaurants in the user city. Diet and allergens are applied automatically, so never put them in query. query matches dish, restaurant or cuisine names.',
     { query: str.optional(), cuisine: str.optional(), veg: z.boolean().optional(),
       max_price: num.optional(), min_rating: num.optional(), max_eta: num.optional(),
       min_spice: num.optional() },

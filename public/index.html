@@ -1,0 +1,82 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy Genie</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:900px;margin:auto;padding:1rem}
+input,select,button{font:inherit;padding:.5rem;margin:.2rem}
+main{display:flex;gap:1rem;flex-wrap:wrap} #chat{flex:2;min-width:280px} aside{flex:1;min-width:220px;border:1px solid #8886;border-radius:8px;padding:0 1rem}
+#log{height:60vh;overflow:auto;white-space:pre-wrap} .me{text-align:right;font-weight:600} .tool{font:12px monospace;opacity:.65;overflow-wrap:anywhere}
+</style>
+<h1>Twiggy Genie</h1>
+<form id="auth">
+  <input name="email" type="email" placeholder="email" required>
+  <input name="password" type="password" placeholder="password (8+)" minlength="8" required>
+  <button value="login">Log in</button>
+  <details><summary>New here? Sign up</summary>
+    <select name="city"><option>Pune<option>Mumbai<option>Bengaluru<option>Delhi<option>Hyderabad<option>Chennai</select>
+    <select name="diet"><option>veg<option>jain<option>eggetarian<option>nonveg</select>
+    <input name="allergens" placeholder="allergens: peanut, dairy">
+    <input name="address" placeholder="address">
+    <input name="budget" type="number" value="500" min="1">
+    <button value="signup">Sign up</button>
+  </details>
+  <p id="err"></p>
+</form>
+<main hidden>
+  <section id="chat"><div id="log"></div>
+    <form id="send"><input id="msg" placeholder="Something spicy under ₹300…" autocomplete="off"><button>Send</button> <button type="button" id="mic">🎤 Speak</button> <label><input type="checkbox" id="speak"> Read replies aloud</label></form>
+  </section>
+  <aside><h3>Cart</h3><div id="cart">Empty</div></aside>
+</main>
+<script>
+const $ = s => document.querySelector(s); let token;
+const add = (cls, text) => { const d = document.createElement('div'); d.className = cls; d.textContent = text; $('#log').append(d); $('#log').scrollTop = 1e9; return d; };
+$('#auth').onsubmit = async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target)); const action = e.submitter.value;
+  body.allergens = body.allergens.split(',').map(x => x.trim()).filter(Boolean); body.budget = Number(body.budget);
+  const r = await fetch('/api/' + action, {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) return $('#err').textContent = JSON.stringify(j.error);
+  token = j.token; $('#auth').hidden = true; $('main').hidden = false;
+};
+const showCart = c => $('#cart').textContent = c?.items.length
+  ? c.restaurant.name + '\n' + c.items.map(i => `${i.qty} × ${i.name}  ₹${i.price * i.qty}`).join('\n') + `\nTotal ₹${c.total}` : 'Empty';
+$('#cart').style.whiteSpace = 'pre-wrap';
+$('#send').onsubmit = async e => {
+  e.preventDefault(); const message = $('#msg').value.trim(); if (!message) return;
+  $('#msg').value = ''; add('me', message); e.submitter && (e.submitter.disabled = true);
+  let bubble, buffer = '', said = '';
+  try {
+    const r = await fetch('/api/chat', {method:'POST', headers:{'content-type':'application/json', authorization:'Bearer ' + token}, body: JSON.stringify({message})});
+    if (!r.ok) throw new Error();
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (;;) {
+      const {value, done} = await reader.read(); if (done) break;
+      buffer += value; const blocks = buffer.split('\n\n'); buffer = blocks.pop();
+      for (const b of blocks) {
+        const [ev, data] = b.split('\n'); const type = ev.slice(7), d = JSON.parse(data.slice(6));
+        if (type === 'text') { (bubble ||= add('bot', '')).textContent += d; said += d; }
+        if (type === 'tool') { bubble = null; add('tool', `→ ${d.name} ${JSON.stringify(d.args)}`); }
+        if (type === 'result') add('tool', d.result.error ? `✗ ${d.result.error}` : `✓ ${d.name}`);
+        if (type === 'cart') showCart(d);
+        if (type === 'failed') add('bot', d);
+      }
+    }
+  } catch { add('bot', 'Request failed. Please retry.'); }
+  e.submitter && (e.submitter.disabled = false);
+  if ($('#speak').checked && said) speechSynthesis.speak(new SpeechSynthesisUtterance(said.replace(/[*#]/g, '')));
+};
+// Voice input uses the browser's speech recognition (Chrome or Edge)
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!Recognition) $('#mic').hidden = true;
+else $('#mic').onclick = () => {
+  const r = new Recognition(); r.lang = 'en-IN';
+  r.onstart = () => $('#mic').textContent = '● Listening';
+  r.onend = () => $('#mic').textContent = '🎤 Speak';
+  r.onerror = e => add('bot', 'Mic error: ' + e.error);
+  r.onresult = e => { $('#msg').value = e.results[0][0].transcript; $('#send').requestSubmit(); };
+  speechSynthesis.cancel(); r.start();
+};
+</script>

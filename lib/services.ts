@@ -64,6 +64,10 @@ export const searchRestaurants = (db: DB, userId: string, f: Filters) => db.tx(a
             r.open_hours, r.is_open
      from dishes d join restaurants r on r.id=d.restaurant_id where r.city=$1`, [u.city])).rows;
   const found = new Map<string, any>();
+  // diet and allergens come from the profile, so words like "jain" must not filter dish names
+  const text = (f.query ?? '').toLowerCase()
+    .replace(/\b(jain|[a-z]+[- ]free|food|lunch|dinner|meals?)\b/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/^desserts?$/, 'dessert');
   const hits = rows
     .map(d => ({ ...d, eta: etaMinutes(d.prep_minutes, d, u) }))
     .filter(d => isOpen(d) && !blockReason(u, d)
@@ -73,7 +77,7 @@ export const searchRestaurants = (db: DB, userId: string, f: Filters) => db.tx(a
       && Number(d.rating) >= (f.min_rating ?? 0)
       && d.eta <= (f.max_eta ?? Infinity)
       && d.spice_level >= (f.min_spice ?? 0)
-      && (!f.query || `${d.name} ${d.restaurant}`.toLowerCase().includes(f.query.toLowerCase())))
+      && (!text || `${d.name} ${d.restaurant} ${d.cuisine}`.toLowerCase().includes(text)))
     .sort((a, b) => b.rating - a.rating || a.price - b.price);
   for (const d of hits) {
     const r = found.get(d.restaurant_id) ?? { restaurant_id: d.restaurant_id,
