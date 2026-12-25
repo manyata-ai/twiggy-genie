@@ -1,0 +1,17 @@
+{
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "tsx --env-file=.env server.ts",
+    "start": "tsx server.ts",
+    "seed": "tsx --env-file=.env scripts/seed-run.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2",
+    "@modelcontextprotocol/server": "^2",
+    "express": "^5",
+    "pg": "^8",
+    "tsx": "^4",
+    "zod": "^4"
+  }
+}
