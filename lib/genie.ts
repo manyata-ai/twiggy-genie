@@ -25,15 +25,12 @@ export function isYes(message: string): boolean {
 export function gate(s: Session, args: any, message: string): string | null {
   const p = s.pending;
   delete args.confirm_high_value; // the model can never set this itself
+  if (p?.askedTwice) args.confirmation_id = p.id; // the code supplies the second id, not the model
   if (!p || p.id !== args.confirmation_id) return 'Call preview_order first.';
   if (p.turn === s.turn) return 'Show the preview and wait for the user to say yes.';
   if (!isYes(message)) return 'The user has not said yes.';
-  if (p.high && !p.askedTwice) {
-    p.askedTwice = true;
-    p.turn = s.turn;
-    return 'Total is above Rs 2000. Ask the user to confirm once more.';
-  }
-  if (p.high) args.confirm_high_value = true;
+  // above Rs 2000 the first yes goes through without the flag, and the server asks again
+  if (p.high && p.askedTwice) args.confirm_high_value = true;
   return null;
 }
 
@@ -107,6 +104,8 @@ export async function runTurn(opts: { url: string; token: string; session: Sessi
           s.pending = { id: result.confirmation_id, turn: s.turn,
             high: result.needs_high_value_confirmation, askedTwice: false };
         if (call.name === 'place_order' && result.order_id) s.pending = undefined;
+        const again = String(result.error ?? '').match(/HIGH_VALUE_NOT_CONFIRMED.*confirmation_id ([0-9a-f-]{36})/);
+        if (again) s.pending = { id: again[1], turn: s.turn, high: true, askedTwice: true };
         emit('result', { name: call.name, result });
         if (call.name === 'place_order' && result.error) notPlaced = result.error;
         responses.push({ functionResponse: { id: call.id, name: call.name, response: result } });
@@ -116,7 +115,8 @@ export async function runTurn(opts: { url: string; token: string; session: Sessi
       emit('cart', cart.structuredContent);
       if (notPlaced) {
         // the code writes this reply, so the model can never claim a blocked order went through
-        const reply = `Your order is NOT placed yet. ${notPlaced} Reply "yes" to confirm.`;
+        const reason = notPlaced.startsWith('HIGH_VALUE') ? 'The total is above Rs 2000, so I need one more yes.' : notPlaced;
+        const reply = `Your order is NOT placed yet. ${reason} Reply "yes" to confirm.`;
         emit('text', reply);
         s.contents.push({ role: 'model', parts: [{ text: reply }] });
         break;

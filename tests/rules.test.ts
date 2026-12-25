@@ -30,3 +30,11 @@ test('what counts as yes', () => {
   for (const m of ['yes', 'Yes.', 'yes order it', 'order it', 'haan kar do', 'ok, place the order']) assert.equal(isYes(m), true, m);
   for (const m of ['no', 'no wait', 'yes but make it three', 'please', '', 'order something else']) assert.equal(isYes(m), false, m);
 });
+
+test('the model cannot set the high value flag early', () => {
+  const s: Session = { contents: [], turn: 2, busy: false,
+    pending: { id: 'x', turn: 1, high: true, askedTwice: false } };
+  const args: any = { confirmation_id: 'x', confirm_high_value: true };
+  assert.equal(gate(s, args, 'yes'), null);
+  assert.equal(args.confirm_high_value, undefined);
+});

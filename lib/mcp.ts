@@ -56,7 +56,7 @@ export function buildMcp(db: s.DB, userId: string) {
       return { ...p, expires_at: new Date(p.expires_at).toISOString() };
     });
   tool('place_order',
-    'Place the previewed order, only after the user said yes. Above Rs 2000, ask again and set confirm_high_value.',
+    'Place the previewed order, only after the user said yes. Above Rs 2000 the first call is always refused and returns a second confirmation_id: ask the user again, then use it with confirm_high_value.',
     { confirmation_id: str, confirm_high_value: z.boolean().optional() },
     { ...order, total: num, eta_minutes: num },
     a => s.placeOrder(db, userId, a.confirmation_id, a.confirm_high_value));

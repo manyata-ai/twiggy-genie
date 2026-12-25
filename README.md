@@ -56,4 +56,4 @@ Per-intent rows, tokens and estimated cost are in `EVALS.md`. These numbers were
 - Chat sessions are kept in memory and are lost on restart.
 - Signup and the eval token endpoint have no rate limit.
 - Not built: group orders.
-- On external MCP clients, the second confirmation above Rs 2000 is a flag the client sets; the server cannot verify that the user was asked.
+- Above Rs 2000 the server refuses the first `place_order` and issues a second confirmation id. On external MCP clients the server still cannot verify that the user themselves said yes.

@@ -148,8 +148,12 @@ export const previewOrder = (db: DB, userId: string) => db.tx(async q => {
     over_budget: c.total > u.budget, needs_high_value_confirmation: c.total > HIGH_VALUE };
 });
 
-export const placeOrder = (db: DB, userId: string, confirmationId: string, confirmHighValue = false) =>
-  db.tx(async q => {
+/**
+ * Above Rs 2000 one call can never place the order: the first call only returns a second
+ * confirmation id (marked "hv:"), and a second call with that id places it.
+ */
+export const placeOrder = async (db: DB, userId: string, confirmationId: string, confirmHighValue = false) => {
+  const result = await db.tx(async q => {
     const u = await userOf(q, userId);
     if (!/^[0-9a-f-]{36}$/i.test(confirmationId)) fail('INVALID_CONFIRMATION');
     const conf = (await q(
@@ -158,7 +162,15 @@ export const placeOrder = (db: DB, userId: string, confirmationId: string, confi
       [confirmationId, userId])).rows[0] ?? fail('INVALID_CONFIRMATION');
     const c = await cartOf(q, userId);
     assertOrderable(u, c);
-    if (hashCart(c) !== conf.cart_hash) fail('CART_CHANGED', 'Run preview_order again');
+    const secondStep = conf.cart_hash.startsWith('hv:');
+    if (hashCart(c) !== conf.cart_hash.replace(/^hv:/, '')) fail('CART_CHANGED', 'Run preview_order again');
+    if (c.total > HIGH_VALUE && !secondStep) {
+      const next = (await q(
+        `insert into confirmations (user_id,cart_hash,total,expires_at)
+         values ($1,$2,$3, now() + interval '5 minutes') returning id`,
+        [userId, `hv:${hashCart(c)}`, c.total])).rows[0];
+      return { askAgain: next.id as string, total: c.total }; // returned, so the new id is committed
+    }
     if (c.total > HIGH_VALUE && !confirmHighValue) fail('HIGH_VALUE_NOT_CONFIRMED');
     const eta = Math.max(...c.items.map(i => etaMinutes(i.prep_minutes, c.restaurant, u)));
     const o = (await q(
@@ -168,6 +180,13 @@ export const placeOrder = (db: DB, userId: string, confirmationId: string, confi
     await q('delete from carts where user_id=$1', [userId]);
     return { order_id: o.id as string, status: 'PLACED', total: c.total, eta_minutes: eta };
   });
+  if ('askAgain' in result) {
+    throw new AppError('HIGH_VALUE_NOT_CONFIRMED', `Total Rs ${result.total} is above Rs ${HIGH_VALUE}. `
+      + `Ask the user again. Only after a new yes, call place_order with confirmation_id ${result.askAgain} `
+      + 'and confirm_high_value true.');
+  }
+  return result;
+};
 
 // The simulator: status is derived from the order's age, so no background timer is needed.
 function statusOf(o: any): string {
