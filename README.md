@@ -26,6 +26,9 @@ Tools: search_restaurants, get_menu, add_to_cart (sets the final quantity, 0 rem
 ## Memory and live tracking
 Genie sees your last 5 orders, so "my usual" works. After an order, status changes are pushed into the chat over SSE. Set `SIM_SPEED=20` to speed up the simulator for a demo; leave it unset otherwise.
 
+## Group orders
+With a dish in the cart, press "Invite friends" and share the link (valid 1 hour). Friends can add dishes from that restaurant without an account. The host's diet and allergy rules apply, and only the host can order.
+
 ## Voice
 In Chrome or Edge, press Speak to order by voice and tick "Read replies aloud" for spoken answers.
 
@@ -55,7 +58,7 @@ Fixed since the first run: intents 9 and 23 (Jain, gluten free), where Genie had
 - The user is located at the centre of their city; travel takes 3 min per km. The saved address is not used for ETA.
 - Chat sessions are kept in memory and are lost on restart.
 - Signup and the eval token endpoint have no rate limit.
-- Not built: group orders.
+- Group links are kept in memory and are lost on restart.
 - Above Rs 2000 the server refuses the first `place_order` and issues a second confirmation id. On external MCP clients the server still cannot verify that the user themselves said yes.
 
 

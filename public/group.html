@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Twiggy group order</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:520px;margin:auto;padding:16px}
+h1{font-size:1.4rem}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid #8884}
+button{font:inherit;padding:8px 14px;border-radius:10px;border:0;background:#ffc531;color:#22132b}
+</style>
+<h1 id="title">Group order</h1>
+<p id="note">Add what you want. The host places the order.</p>
+<div id="cart"></div><h2>Menu</h2><div id="menu"></div>
+<script>
+const base = '/api/group/' + encodeURIComponent(new URLSearchParams(location.search).get('code') || '');
+const $ = s => document.querySelector(s);
+const row = (box, text, button) => { const d = document.createElement('div'); d.className = 'row'; const t = document.createElement('span'); t.textContent = text; d.append(t); if (button) d.append(button); box.append(d); };
+function showCart(c) { $('#cart').textContent = ''; c.items.forEach(i => row($('#cart'), `${i.qty} × ${i.name}`)); row($('#cart'), `Total ₹${c.total}`); }
+async function load() {
+  const r = await fetch(base);
+  if (!r.ok) { $('#note').textContent = 'This group order is closed.'; $('#menu').textContent = ''; return; }
+  const g = await r.json(); $('#title').textContent = 'Group order: ' + g.restaurant; showCart(g.cart);
+  $('#menu').textContent = '';
+  g.dishes.forEach(d => {
+    const b = document.createElement('button'); b.textContent = 'Add';
+    b.onclick = async () => {
+      b.disabled = true;
+      const a = await fetch(base + '/items', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({dish_id: d.dish_id, qty: 1})});
+      if (a.ok) { showCart(await a.json()); $('#note').textContent = 'Added ' + d.name; } else $('#note').textContent = 'Could not add that dish.';
+      b.disabled = false;
+    };
+    row($('#menu'), `${d.name}  ₹${d.price}`, b);
+  });
+}
+load();
+</script>

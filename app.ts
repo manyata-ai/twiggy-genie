@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import express from 'express';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
@@ -96,6 +97,41 @@ export function makeApp(db: DB, model: Model = gemini) {
   });
   app.get('/api/orders/:id', authed((u, r) => s.trackOrder(db, u, id(r))));
   app.post('/api/orders/:id/cancel', authed((u, r) => s.cancelOrder(db, u, id(r))));
+
+  // Group orders: friends may only add dishes to the host's cart. Only the host can order.
+  const groups = new Map<string, { userId: string; restaurantId: string; expires: number }>();
+  app.post('/api/group', authed(async userId => {
+    const cart = await s.viewCart(db, userId);
+    if (!cart.restaurant) throw new AppError('EMPTY_CART');
+    const code = randomBytes(12).toString('base64url');
+    groups.set(code, { userId, restaurantId: cart.restaurant.id, expires: Date.now() + 3600_000 });
+    return { code };
+  }));
+  const openGroup = async (code: string) => {
+    const g = groups.get(code);
+    const cart = g && g.expires > Date.now() ? await s.viewCart(db, g.userId) : null;
+    if (!g || cart?.restaurant?.id !== g.restaurantId) {
+      groups.delete(code);
+      throw new AppError('GROUP_CLOSED');
+    }
+    return { ...g, cart };
+  };
+  app.get('/api/group/:code', (req, res) => route(async () => {
+    const g = await openGroup(req.params.code);
+    const menu = await s.getMenu(db, g.userId, g.restaurantId);
+    return { restaurant: menu.restaurant.name, cart: g.cart,
+      dishes: menu.dishes.map(d => ({ dish_id: d.dish_id, name: d.name, price: d.price })) };
+  })(req, res));
+  app.post('/api/group/:code/items', (req, res) => route(async body => {
+    const b = z.object({ dish_id: z.string(), qty: z.number().int().min(1).max(10) }).parse(body);
+    const g = await openGroup(req.params.code);
+    try {
+      return await s.addToCart(db, g.userId, b.dish_id, b.qty, false, true);
+    } catch (e) { // never tell a friend the host's allergy or diet
+      if (e instanceof AppError && /^(ALLERGEN|DIET|DIFFERENT)/.test(e.code)) throw new AppError('NOT_AVAILABLE');
+      throw e;
+    }
+  })(req, res));
 
   const sessions = new Map<string, Session>();
   app.post('/api/chat', async (req, res) => {

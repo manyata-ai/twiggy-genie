@@ -59,7 +59,7 @@ aside{align-self:start;display:grid;gap:16px}
     <form id="send"><input id="msg" placeholder="Type your craving" aria-label="Message" autocomplete="off"><button type="button" id="mic" aria-label="Speak">🎤</button><label><input type="checkbox" id="speak">Read aloud</label><button class="primary">Send</button></form>
   </section>
   <aside>
-    <div class="bill"><h2>Your cart</h2><div id="cart"><p class="muted">Nothing here yet. Ask for a dish.</p></div></div>
+    <div class="bill"><h2>Your cart</h2><div id="cart"><p class="muted">Nothing here yet. Ask for a dish.</p></div><button type="button" id="invite">Invite friends</button><p id="link" class="muted" style="overflow-wrap:anywhere"></p></div>
     <div id="track" hidden><h2>Your order</h2><ol id="steps"></ol></div>
   </aside>
 </main>
@@ -141,6 +141,17 @@ $('#send').onsubmit = async e => {
   } catch { add('bot', 'That didn’t go through. Please send it again.'); }
   button.disabled = false;
   if ($('#speak').checked && said) speechSynthesis.speak(new SpeechSynthesisUtterance(said.replace(/[*#]/g, '')));
+};
+let watching;
+$('#invite').onclick = async () => {
+  const headers = {authorization:'Bearer ' + token};
+  const r = await fetch('/api/group', {method:'POST', headers});
+  if (!r.ok) return $('#link').textContent = 'Add a dish to your cart first.';
+  const url = location.origin + '/group.html?code=' + (await r.json()).code;
+  $('#link').textContent = 'Share this link (works for 1 hour): ' + url;
+  navigator.clipboard?.writeText(url).catch(() => {});
+  clearInterval(watching); // show what friends add
+  watching = setInterval(async () => { const c = await fetch('/api/cart', {headers}); if (c.ok) showCart(await c.json()); }, 5000);
 };
 $('#chips').onclick = e => { if (e.target.tagName === 'BUTTON') { $('#msg').value = e.target.textContent; $('#send').requestSubmit(); } };
 

@@ -103,9 +103,13 @@ export const getMenu = (db: DB, userId: string, restaurantId: string) => db.tx(a
 });
 
 /** qty is the final quantity for this dish. 0 removes it. */
-export const addToCart = (db: DB, userId: string, dishId: string, qty: number, replaceCart = false) =>
+export const addToCart = (db: DB, userId: string, dishId: string, qty: number, replaceCart = false,
+  increment = false) =>
   db.tx(async q => {
     const u = await userOf(q, userId);
+    if (increment) { // group orders add on top; read inside the same locked transaction
+      qty += (await cartOf(q, userId)).items.find(i => i.id === dishId)?.qty ?? 0;
+    }
     if (!Number.isInteger(qty) || qty < 0 || qty > 50) fail('BAD_QTY');
     const d = (await q(
       `select d.*, r.is_open, r.open_hours, r.city from dishes d
