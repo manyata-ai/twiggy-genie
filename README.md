@@ -42,7 +42,7 @@ Results from 25 December 2026, first 26 sample intents, Gemini free tier:
 | Constraint violations | 0 |
 | Average tool calls | 2.9 |
 | Average latency per intent | 26.5 s |
-| Estimated $0.0623 (218,748 input and 5,044 output tokens) for the run | $0.0623 (218,748 input and 5,044 output tokens) |
+| Estimated cost for the run | $0.0623 (218,748 input and 5,044 output tokens) |
 
 Per-intent rows are in `EVALS.md`.
 
@@ -57,4 +57,5 @@ Fixed since the first run: intents 9 and 23 (Jain, gluten free), where Genie had
 - Signup and the eval token endpoint have no rate limit.
 - Not built: group orders.
 - Above Rs 2000 the server refuses the first `place_order` and issues a second confirmation id. On external MCP clients the server still cannot verify that the user themselves said yes.
+
 
