@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { blockReason, isOpen } from '../lib/rules';
-import { gate, type Session } from '../lib/genie';
+import { gate, isYes, type Session } from '../lib/genie';
 
 const dish = { veg_type: 'veg' as const, jain_friendly: false, allergens: ['peanut'] };
 
@@ -24,4 +24,9 @@ test('place_order needs a yes in a later turn', () => {
   s.turn = 2;
   assert.ok(gate(s, { confirmation_id: 'x' }, 'no wait'));
   assert.equal(gate(s, { confirmation_id: 'x' }, 'yes'), null);
+});
+
+test('what counts as yes', () => {
+  for (const m of ['yes', 'Yes.', 'yes order it', 'order it', 'haan kar do', 'ok, place the order']) assert.equal(isYes(m), true, m);
+  for (const m of ['no', 'no wait', 'yes but make it three', 'please', '', 'order something else']) assert.equal(isYes(m), false, m);
 });
