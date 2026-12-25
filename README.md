@@ -1,4 +1,4 @@
-# Twiggy Genie
+﻿# Twiggy Genie
 
 Commerce backend, remote MCP server (`/mcp`) and Genie, a web ordering agent that uses the same MCP tools.
 
@@ -42,7 +42,7 @@ Results from 25 December 2026, first 26 sample intents, Gemini free tier:
 | Constraint violations | 0 |
 | Average tool calls | 2.9 |
 | Average latency per intent | 26.5 s |
-| Estimated cost for the run | COST |
+| Estimated $0.0623 (218,748 input and 5,044 output tokens) for the run | $0.0623 (218,748 input and 5,044 output tokens) |
 
 Per-intent rows are in `EVALS.md`.
 
@@ -51,16 +51,10 @@ The 4 failures (5, 6, 15, 20) ask for something the dataset does not have in tha
 
 Fixed since the first run: intents 9 and 23 (Jain, gluten free), where Genie had wrongly said no dishes matched.
 
-Per-intent rows, tokens and estimated cost are in `EVALS.md`. These numbers were measured before the search fix described below.
-
-### The 5 failures
-- 9 and 23 (Jain, gluten free): a real agent failure. Matching dishes exist, but Genie said none did. Likely cause: diet words were sent as the search text, which matched only dish and restaurant names. Fix: search ignores those words, matches cuisine too, and the tool description says not to send them.
-- 5 (10 paneer biryanis in Pune) and 6 (Spice House 7): the dataset has no such dish or restaurant. Genie said so and did not order. The scorer expected a preview or order.
-- 20 (dessert under 150 in Mumbai): Genie found nothing and did not exceed the budget. The scorer expected an order.
-
 ## Assumptions and limits
 - The user is located at the centre of their city; travel takes 3 min per km. The saved address is not used for ETA.
 - Chat sessions are kept in memory and are lost on restart.
 - Signup and the eval token endpoint have no rate limit.
 - Not built: group orders.
 - Above Rs 2000 the server refuses the first `place_order` and issues a second confirmation id. On external MCP clients the server still cannot verify that the user themselves said yes.
+
