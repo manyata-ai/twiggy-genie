@@ -37,12 +37,19 @@ Results from 25 December 2026, first 26 sample intents, Gemini free tier:
 
 | Measure | Value |
 |---|---|
-| Completed | 25 of 26 (1 errored: model timeout) |
-| Task success | 20 of 25 |
+| Completed | 25 of 26 (1 errored) |
+| Task success | 21 of 25 |
 | Constraint violations | 0 |
-| Average tool calls | 2.7 |
-| Average latency per intent | 30 s (includes retries and follow-up turns) |
-| Estimated cost for the run | $0.049 (169,522 input and 4,332 output tokens, at gemini-3.1-flash-lite list price) |
+| Average tool calls | 2.9 |
+| Average latency per intent | 26.5 s |
+| Estimated cost for the run | COST |
+
+Per-intent rows are in `EVALS.md`.
+
+### Failures
+The 4 failures (5, 6, 15, 20) ask for something the dataset does not have in that city or at all. Genie did not order a substitute. The scorer is strict and expects an order or preview, so they are still counted as failures.
+
+Fixed since the first run: intents 9 and 23 (Jain, gluten free), where Genie had wrongly said no dishes matched.
 
 Per-intent rows, tokens and estimated cost are in `EVALS.md`. These numbers were measured before the search fix described below.
 
